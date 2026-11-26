@@ -11,6 +11,8 @@ extern "C" {
 #include "lauxlib.h"
 #include "lualib.h"
 #include <float.h>
+#include <stdint.h>
+#include <string.h>
 
 int table_nkeys(lua_State *L, int idx);
 
@@ -38,7 +40,7 @@ typedef struct {
 } lua_userdata_t;
 
 /* Consumes a string from the fuzzer input. */
-NO_SANITIZE static int
+NO_SANITIZE_COVERAGE static int
 luaL_consume_string(lua_State *L)
 {
 	lua_userdata_t *lfdp;
@@ -53,7 +55,7 @@ luaL_consume_string(lua_State *L)
 }
 
 /* Consumes a table with specified number of strings from the fuzzer input. */
-NO_SANITIZE static int
+NO_SANITIZE_COVERAGE static int
 luaL_consume_strings(lua_State *L)
 {
 	lua_userdata_t *lfdp;
@@ -74,7 +76,7 @@ luaL_consume_strings(lua_State *L)
 }
 
 /* Consumes a boolean from the fuzzer input. */
-NO_SANITIZE static int
+NO_SANITIZE_COVERAGE static int
 luaL_consume_boolean(lua_State *L)
 {
 	lua_userdata_t *lfdp;
@@ -86,7 +88,7 @@ luaL_consume_boolean(lua_State *L)
 }
 
 /* Consumes a table with specified number of booleans from the fuzzer input. */
-NO_SANITIZE static int
+NO_SANITIZE_COVERAGE static int
 luaL_consume_booleans(lua_State *L)
 {
 	lua_userdata_t *lfdp;
@@ -105,7 +107,7 @@ luaL_consume_booleans(lua_State *L)
 }
 
 /* Consumes a float from the fuzzer input. */
-NO_SANITIZE static int
+NO_SANITIZE_COVERAGE static int
 luaL_consume_number(lua_State *L)
 {
 	lua_userdata_t *lfdp;
@@ -122,7 +124,7 @@ luaL_consume_number(lua_State *L)
 }
 
 /* Consumes a table with specified number of numbers from the fuzzer input. */
-NO_SANITIZE static int
+NO_SANITIZE_COVERAGE static int
 luaL_consume_numbers(lua_State *L)
 {
 	lua_userdata_t *lfdp;
@@ -146,7 +148,7 @@ luaL_consume_numbers(lua_State *L)
 
 /* Consumes an arbitrary int or an int between min and max from the fuzzer
    input. */
-NO_SANITIZE static int
+NO_SANITIZE_COVERAGE static int
 luaL_consume_integer(lua_State *L)
 {
 	lua_userdata_t *lfdp;
@@ -163,7 +165,7 @@ luaL_consume_integer(lua_State *L)
 }
 
 /* Consumes an int array from the fuzzer input. */
-NO_SANITIZE static int
+NO_SANITIZE_COVERAGE static int
 luaL_consume_integers(lua_State *L)
 {
 	lua_userdata_t *lfdp;
@@ -185,7 +187,7 @@ luaL_consume_integers(lua_State *L)
 	return 1;
 }
 
-NO_SANITIZE static int
+NO_SANITIZE_COVERAGE static int
 luaL_consume_probability(lua_State *L)
 {
 	lua_userdata_t *lfdp;
@@ -197,7 +199,7 @@ luaL_consume_probability(lua_State *L)
 }
 
 /* Returns the number of unconsumed bytes in the fuzzer input. */
-NO_SANITIZE static int
+NO_SANITIZE_COVERAGE static int
 luaL_remaining_bytes(lua_State *L)
 {
 	lua_userdata_t *lfdp;
@@ -209,7 +211,7 @@ luaL_remaining_bytes(lua_State *L)
 }
 
 /* Returns a random element of the specified array. */
-NO_SANITIZE static int
+NO_SANITIZE_COVERAGE static int
 luaL_oneof(lua_State *L)
 {
 	lua_userdata_t *lfdp;
@@ -234,7 +236,7 @@ luaL_oneof(lua_State *L)
 	return 2;
 }
 
-NO_SANITIZE static int close(lua_State *L) {
+NO_SANITIZE_COVERAGE static int close(lua_State *L) {
 	lua_userdata_t *lfdp;
 	lfdp = (lua_userdata_t *)luaL_checkudata(L, 1, FDP_LUA_UDATA_NAME);
 	delete lfdp->fdp;
@@ -242,7 +244,7 @@ NO_SANITIZE static int close(lua_State *L) {
 	return 0;
 }
 
-NO_SANITIZE static int tostring(lua_State *L) {
+NO_SANITIZE_COVERAGE static int tostring(lua_State *L) {
 	lua_pushstring(L, "FuzzedDataProvider");
 	return 1;
 }
@@ -270,7 +272,7 @@ const luaL_Reg methods[] =
  * friendly. `luaL_fuzzed_data_provider()` is called in the loop inside
  * `LLVMFuzzerRunDriver()`.
  */
-NO_SANITIZE void
+NO_SANITIZE_COVERAGE void
 fdp_metatable_init(lua_State *L)
 {
 	luaL_newmetatable(L, FDP_LUA_UDATA_NAME);
@@ -284,7 +286,7 @@ fdp_metatable_init(lua_State *L)
 	lua_pop(L, 1); /* Remove the metatable from the stack. */
 }
 
-NO_SANITIZE int
+NO_SANITIZE_COVERAGE int
 luaL_fuzzed_data_provider(lua_State *L)
 {
 	int index = lua_gettop(L);
@@ -299,9 +301,20 @@ luaL_fuzzed_data_provider(lua_State *L)
 	size_t size;
 	const char *data = luaL_checklstring(L, 1, &size);
 
+	/*
+	 * The provider reads the input bytes on every consume call,
+	 * but the pointer returned by `luaL_checklstring()` is only
+	 * guaranteed to be valid while the string is reachable, and a
+	 * temporary is collected after this call returns. Keep the
+	 * bytes in the userdata, whose lifetime is the provider's.
+	 */
 	lua_userdata_t *lfdp;
-	lfdp = (lua_userdata_t*)lua_newuserdata(L, sizeof(*lfdp));
-	FuzzedDataProvider *fdp = new FuzzedDataProvider((const unsigned char *)data, size);
+	if (size > SIZE_MAX - sizeof(*lfdp))
+		luaL_error(L, "input is too large");
+	lfdp = (lua_userdata_t*)lua_newuserdata(L, sizeof(*lfdp) + size);
+	unsigned char *bytes = (unsigned char *)(lfdp + 1);
+	memcpy(bytes, data, size);
+	FuzzedDataProvider *fdp = new FuzzedDataProvider(bytes, size);
 	lfdp->fdp = fdp;
 
 	luaL_getmetatable(L, FDP_LUA_UDATA_NAME);
