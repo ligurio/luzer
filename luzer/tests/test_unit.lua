@@ -48,6 +48,37 @@ assert(err ~= nil)
 fdp = luzer.FuzzedDataProvider(string.rep('A', 1024))
 assert(type(fdp) == "userdata")
 
+-- The provider must own its input bytes: the pointer returned by
+-- `luaL_checklstring()` is only guaranteed to be valid while the
+-- string is reachable, so a temporary input may be collected
+-- before the first consume call. Exercise a short (interned)
+-- string, a long string and a payload above the allocator's mmap
+-- threshold, then flood the freed heap with same-size strings
+-- before consuming.
+local function make_provider(payload, size)
+    return luzer.FuzzedDataProvider(string.rep(payload, size))
+end
+
+for _, size in ipairs({ 8, 64, 1024, 128 * 1024 }) do
+    local provider = make_provider('A', size)
+    collectgarbage("collect")
+    collectgarbage("collect")
+
+    -- Keep the filler alive across the consume call so the
+    -- allocator cannot hand the freed block out and reclaim it
+    -- again.
+    local filler = {} -- luacheck: ignore 241
+    for i = 1, 64 do
+        filler[i] = string.rep('B', size)
+    end
+
+    local got = provider:consume_string(8)
+    assert(got == string.rep('A', 8),
+           ("provider read clobbered input for size %d: %q"):format(size, got))
+    assert(provider:remaining_bytes() == size - 8,
+           ("unexpected remaining bytes for size %d"):format(size))
+end
+
 -- luzer.FuzzedDataProvider.remaining_bytes()
 fdp = luzer.FuzzedDataProvider("A")
 assert(type(fdp.remaining_bytes) == "function")
