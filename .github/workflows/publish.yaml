@@ -55,13 +55,19 @@ jobs:
       github.event_name == 'push' ||
       github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
+    env:
+      # For pull requests from forks the head branch lives in the fork, not
+      # in the upstream repository, so point the rockspec at the fork.
+      ROCK_REPO: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+      ROCK_REF: ${{ github.head_ref || github.ref_name }}
     steps:
       - uses: actions/checkout@v3
 
       - run: sudo apt install -y luarocks lua5.2 liblua5.2-dev libclang-common-14-dev clang-14
 
       - run: sed -i -E
-          -e 's#branch = "master"#branch = "${{ github.head_ref || github.ref_name }}"#g'
+          -e 's#github\.com/ligurio/luzer#github.com/'"${ROCK_REPO}"'#'
+          -e 's#branch = "[^"]*"#branch = "'"${ROCK_REF}"'"#'
           luzer-scm-1.rockspec
 
       - run: luarocks --local build luzer-scm-1.rockspec
