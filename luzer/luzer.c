@@ -253,10 +253,15 @@ luaL_mutate(lua_State *L)
 	if (lua_isfunction(L, -1) != 1) {
 		luaL_error(L, "no luzer_custom_mutator is defined");
 	}
-	lua_insert(L, 5);
-	lua_call(L, 6, 1);
+	/* Move the function below the arguments it is called with. */
+	lua_insert(L, 1);
+	lua_call(L, 4, 1);
 
-	if (lua_isstring(L, -1) != 1) {
+	/*
+	 * `lua_isstring()` is true for numbers as well, and the
+	 * result is handed to libFuzzer as bytes.
+	 */
+	if (lua_type(L, -1) != LUA_TSTRING) {
 		luaL_error(L, "_mutate() must return a string");
 	}
 
