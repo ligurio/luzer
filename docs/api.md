@@ -122,6 +122,29 @@ true
 AAAAAAAAA
 ```
 
+### Custom mutators
+
+A custom mutator is a function `custom_mutator(data, size, max_size, seed)`
+that returns the mutated input as a string of at most `max_size` bytes.
+
+There is no way to report an error from a custom mutator to libFuzzer:
+`LLVMFuzzerCustomMutator()` returns the size of the mutated input and nothing
+else, and libFuzzer cannot handle an error raised by the mutator. Terminating
+the process is the only way to hand the error over, and that turns a bug in the
+fuzzing harness into a fuzzer crash, which is especially undesirable in
+OSS-Fuzz. So when the mutator raises an error, returns a value that is not a
+string, or returns more than `max_size` bytes, the input is left unmutated and
+the failure is reported on stderr instead:
+
+```
+ERROR: luzer: custom mutator failed: example.lua:5: broken mutator
+ERROR: luzer: the input is left unmutated, further failures are not reported.
+```
+
+The mutator runs on every execution, so only the first failure is reported.
+Fuzzing goes on with the unmutated input, which is why a broken mutator looks
+like a run that makes no progress: check stderr for the message above.
+
 Learn more about grammar-based fuzzing in the
 [documentation](grammar_based_fuzzing.md).
 
