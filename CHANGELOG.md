@@ -75,3 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the provider now keeps its own copy of the bytes, so a temporary
   input string collected before the first consume call no longer
   leaves the provider reading freed memory.
+- The custom mutator shim freed the buffer owned by libFuzzer and
+  returned a pointer into a Lua string instead of copying the
+  mutated bytes into that buffer, and called the Lua mutator with
+  the wrong argument count (#110).
