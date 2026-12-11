@@ -302,9 +302,25 @@ assert(luzer_custom_mutator(buf, #buf, #buf, math.random(1, 10)) == buf)
 luzer_custom_mutator = nil -- Clean up.
 
 -- luzer._internal.mutate()
-luzer._internal.set_custom_mutator(custom_mutator)
+local mutate_args
+local function recording_mutator(...)
+    mutate_args = { n = select("#", ...), ... }
+    return "MUTATED"
+end
+luzer._internal.set_custom_mutator(recording_mutator)
 assert(luzer_custom_mutator ~= nil)
--- luzer._internal.mutate(buf, #buf, #buf, math.random(1, 10)) -- TODO
+res = luzer._internal.mutate(buf, #buf, #buf + 8, 42)
+assert(res == "MUTATED", res)
+assert(mutate_args.n == 4, mutate_args.n)
+assert(mutate_args[1] == buf)
+assert(mutate_args[2] == #buf)
+assert(mutate_args[3] == #buf + 8)
+assert(mutate_args[4] == 42)
+
+-- Fewer than four arguments is an error.
+ok, err = pcall(luzer._internal.mutate, buf, #buf, #buf + 8)
+assert(ok == false)
+assert(err:match("required arguments") ~= nil, err)
 luzer_custom_mutator = nil -- Clean up.
 
 -- luzer._internal.parse_flag()
