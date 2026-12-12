@@ -44,9 +44,15 @@ _trace_branch(uint64_t idx)
 NO_SANITIZE NO_SANITIZE_UNSIGNED_INT_OVERFLOW static inline unsigned int
 lhash(const char *key, size_t offset)
 {
-	const char *const last = &key[strlen(key) - 1];
+	/*
+	 * The end of the key is exclusive: `ar->source` is an empty
+	 * string for a chunk loaded with an empty name, and
+	 * `strlen(key) - 1` wraps, so an inclusive bound would be
+	 * formed one byte before the first one.
+	 */
+	const char *const end = &key[strlen(key)];
 	uint32_t h = LHASH_INIT;
-	while (key <= last)               LHASH_NEXT(*key++);
+	while (key < end)                 LHASH_NEXT(*key++);
 	for (; offset != 0; offset >>= 8) LHASH_NEXT(offset);
 	return h;
 }
