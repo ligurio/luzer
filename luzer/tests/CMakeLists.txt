@@ -43,6 +43,63 @@ set_tests_properties(luzer_e2e_test PROPERTIES
   PASS_REGULAR_EXPRESSION "test_e2e.lua:7: assert has triggered"
 )
 
+# Regression tests for LLVMFuzzerCustomMutator(). The mode is passed in
+# the environment, because the command line is reserved for libFuzzer
+# flags. PASS relies on CTest ignoring the exit code when
+# PASS_REGULAR_EXPRESSION is set.
+
+# The mutated bytes must be copied into the buffer owned by libFuzzer.
+# Before the fix the shim freed that buffer and returned a pointer into
+# a Lua string, so the target never saw the mutated input.
+add_test(
+  NAME luzer_custom_mutator_test
+  COMMAND ${LUA_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_custom_mutator.lua
+          -runs=1000
+  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+)
+set_tests_properties(luzer_custom_mutator_test PROPERTIES
+  ENVIRONMENT "LUZER_MUTATOR_MODE=ok;LUA_CPATH=${LUA_CPATH};LUA_PATH=${LUA_PATH}"
+  PASS_REGULAR_EXPRESSION "the target received the mutated input"
+  FAIL_REGULAR_EXPRESSION "custom mutator failed"
+)
+
+# An error raised by the Lua mutator must be reported once and must not
+# stop the run: there is no protected frame between the callback and
+# libFuzzer, and libFuzzer cannot handle an error from the mutator.
+add_test(
+  NAME luzer_custom_mutator_error_test
+  COMMAND ${LUA_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_custom_mutator.lua
+          -runs=1000
+  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+)
+# A single regular expression is used because PASS_REGULAR_EXPRESSION
+# treats a list of expressions as alternatives. `.` matches newlines,
+# so the FAIL expression matches the message reported twice, i.e. once
+# per execution rather than once per process.
+set_tests_properties(luzer_custom_mutator_error_test PROPERTIES
+  ENVIRONMENT "LUZER_MUTATOR_MODE=error;LUA_CPATH=${LUA_CPATH};LUA_PATH=${LUA_PATH}"
+  PASS_REGULAR_EXPRESSION
+    "custom mutator failed: .*broken mutator.*Done 1000 runs"
+  FAIL_REGULAR_EXPRESSION
+    "custom mutator failed.*custom mutator failed"
+)
+
+# A result larger than max_size must not be written to the buffer: the
+# input is left unmutated and the failure is reported.
+add_test(
+  NAME luzer_custom_mutator_oversized_test
+  COMMAND ${LUA_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_custom_mutator.lua
+          -runs=1000
+  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+)
+set_tests_properties(luzer_custom_mutator_oversized_test PROPERTIES
+  ENVIRONMENT "LUZER_MUTATOR_MODE=oversized;LUA_CPATH=${LUA_CPATH};LUA_PATH=${LUA_PATH}"
+  PASS_REGULAR_EXPRESSION
+    "custom mutator failed: the result is larger than max_size.*Done 1000 runs"
+  FAIL_REGULAR_EXPRESSION
+    "custom mutator failed.*custom mutator failed"
+)
+
 add_test(
   NAME luzer_coverage_feedback_test
   COMMAND ${LUA_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_coverage.lua
