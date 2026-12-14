@@ -240,6 +240,7 @@ NO_SANITIZE_COVERAGE static int close(lua_State *L) {
 	lua_userdata_t *lfdp;
 	lfdp = (lua_userdata_t *)luaL_checkudata(L, 1, FDP_LUA_UDATA_NAME);
 	delete lfdp->fdp;
+	lfdp->fdp = NULL;
 
 	return 0;
 }
@@ -262,6 +263,16 @@ const luaL_Reg methods[] =
 	{ "consume_probability", luaL_consume_probability },
 	{ "remaining_bytes", luaL_remaining_bytes },
 	{ "oneof", luaL_oneof },
+	{ NULL, NULL }
+};
+
+/*
+ * Metamethods are kept out of the method table: the table above is
+ * reachable from a provider through `__index`, so everything in it can
+ * be called on a provider as a method.
+ */
+const luaL_Reg metamethods[] =
+{
 	{ "__gc", close },
 	{ "__tostring", tostring },
 	{ NULL, NULL }
@@ -276,13 +287,18 @@ NO_SANITIZE_COVERAGE void
 fdp_metatable_init(lua_State *L)
 {
 	luaL_newmetatable(L, FDP_LUA_UDATA_NAME);
-	lua_pushvalue(L, -1);
-	lua_setfield(L, -2, "__index");
+#if LUA_VERSION_NUM == 501
+	luaL_register(L, NULL, metamethods);
+#else
+	luaL_setfuncs(L, metamethods, 0);
+#endif
+	lua_newtable(L);
 #if LUA_VERSION_NUM == 501
 	luaL_register(L, NULL, methods);
 #else
 	luaL_setfuncs(L, methods, 0);
 #endif
+	lua_setfield(L, -2, "__index");
 	lua_pop(L, 1); /* Remove the metatable from the stack. */
 }
 
