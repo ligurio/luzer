@@ -336,6 +336,47 @@ set_tests_properties(luzer_hook_test PROPERTIES
   PASS_REGULAR_EXPRESSION "test_hook.lua:19"
 )
 
+# lhash() is compiled into luzer_impl, which is not built with
+# sanitizers, so the bound it computes for an empty chunk name
+# cannot be observed from Lua: the wrapped pointer compares the
+# hashing loop out again, and both bounds give the same hash. The
+# function is compiled a second time here, with UBSan, which
+# reports the pointer overflow before the fix and nothing after
+# it. counters.c comes along because tracer.c calls
+# increment_counter(), and Lua because it calls lua_getinfo().
+add_executable(test_tracer
+  ${CMAKE_CURRENT_SOURCE_DIR}/test_tracer.c
+  ${PROJECT_SOURCE_DIR}/luzer/counters.c
+)
+target_include_directories(test_tracer PRIVATE
+  ${LUA_INCLUDE_DIR}
+  ${PROJECT_SOURCE_DIR}/luzer
+)
+target_compile_options(test_tracer PRIVATE
+  -fsanitize=fuzzer-no-link
+  -fsanitize=undefined
+  -O0
+  -D_FORTIFY_SOURCE=0
+  -Wno-macro-redefined
+)
+target_link_libraries(test_tracer PRIVATE
+  ${LUA_LIBRARIES}
+  ${FUZZER_NO_MAIN_LIBRARY}
+  -fsanitize=undefined
+)
+
+add_test(
+  NAME luzer_tracer_lhash_bound_test
+  COMMAND test_tracer
+  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+)
+# UBSan recovers and the process still exits successfully, so the
+# report itself is the failure.
+set_tests_properties(luzer_tracer_lhash_bound_test PROPERTIES
+  PASS_REGULAR_EXPRESSION "lhash: every chunk name hashed"
+  FAIL_REGULAR_EXPRESSION "runtime error"
+)
+
 macro(generate_luac_lib name cflags)
   add_library(${name} SHARED luac.c test_lib.c)
   target_include_directories(${name} PRIVATE ${LUA_INCLUDE_DIR})

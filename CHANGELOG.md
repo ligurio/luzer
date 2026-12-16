@@ -75,3 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the provider now keeps its own copy of the bytes, so a temporary
   input string collected before the first consume call no longer
   leaves the provider reading freed memory.
+- Out-of-bounds pointer in `lhash()` for an empty chunk name:
+  the loop bound was `&key[strlen(key) - 1]`, which wraps to a
+  pointer before the first byte of `ar->source` and is reported
+  by UBSan as a pointer overflow.
