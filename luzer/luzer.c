@@ -473,6 +473,30 @@ luaL_fuzz(lua_State *L)
 		(void)luaL_checkstring(L, -1);
 		lua_pop(L, 1);
 	}
+	/*
+	 * Validate the options for the same reason, and because the
+	 * loop below reads the flag name straight out of the key slot
+	 * that `lua_next()` uses as its cursor. `lua_tostring()`
+	 * rewrites a number there in place, which confuses
+	 * `lua_next()`: the traversal then either aborts or resumes
+	 * at the position of the rewritten key and visits fewer
+	 * entries than `table_nkeys()` counted, which leaves `argv`
+	 * slots below `argc` unwritten for `LLVMFuzzerRunDriver()`
+	 * and `free_argv()`. A value that is neither a string nor a
+	 * number converts to NULL. The index is absolute because
+	 * the traversal moves the top.
+	 */
+	const int opts_idx = lua_gettop(L) - 2;
+	lua_pushnil(L);
+	while (lua_next(L, opts_idx) != 0) {
+		if (lua_type(L, -2) != LUA_TSTRING)
+			luaL_error(L, "option name is not a string");
+		if (lua_type(L, -1) != LUA_TSTRING &&
+		    lua_type(L, -1) != LUA_TNUMBER)
+			luaL_error(L, "option \"%s\" is not a string or "
+				      "a number", lua_tostring(L, -2));
+		lua_pop(L, 1);
+	}
 	/* 0 element -- test name. Last -- ending NULL. */
 	int n_opts = table_nkeys(L, -3);
 	int argc = n_opts + n_corpus + 1;
@@ -499,6 +523,10 @@ luaL_fuzz(lua_State *L)
 	lua_pushnil(L);
 	int n_arg = 1;
 	while (lua_next(L, -2) != 0) {
+		/*
+		 * The key is a string and the value converts, both
+		 * checked above.
+		 */
 		const char *key = lua_tostring(L, -2);
 		const char *value = lua_tostring(L, -1);
 		if ((strcmp(key, "fork") == 0 || strcmp(key, "jobs") == 0) &&
