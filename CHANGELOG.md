@@ -75,3 +75,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the provider now keeps its own copy of the bytes, so a temporary
   input string collected before the first consume call no longer
   leaves the provider reading freed memory.
+- Double free of a `FuzzedDataProvider`: `__gc` was registered in
+  the table that also served as `__index`, so Lua code could call
+  the finalizer as a provider method, destroy the provider while
+  the userdata was still usable and leave the collector to destroy
+  it again.

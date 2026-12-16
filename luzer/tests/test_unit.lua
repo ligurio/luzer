@@ -79,6 +79,16 @@ for _, size in ipairs({ 8, 64, 1024, 128 * 1024 }) do
            ("unexpected remaining bytes for size %d"):format(size))
 end
 
+-- Metamethods must not be reachable as provider methods. The
+-- metatable used to be its own `__index` table, so `__gc` could be
+-- called from Lua: that destroyed the provider while the userdata was
+-- still usable and left the collector to destroy it a second time.
+fdp = luzer.FuzzedDataProvider("ABCD")
+assert(fdp.__gc == nil)
+assert(fdp.__tostring == nil)
+assert(tostring(fdp) == "FuzzedDataProvider")
+assert(fdp:consume_string(2) == "AB")
+
 -- luzer.FuzzedDataProvider.remaining_bytes()
 fdp = luzer.FuzzedDataProvider("A")
 assert(type(fdp.remaining_bytes) == "function")

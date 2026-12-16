@@ -33,6 +33,41 @@ set_tests_properties(luzer_unit_test PROPERTIES
   ENVIRONMENT "LUA_PATH=${LUA_PATH};LUA_CPATH=${LUA_CPATH};"
 )
 
+# A reproducer for the double free of a FuzzedDataProvider: the
+# metatable used to be its own `__index` table, so the finalizer
+# was reachable as a provider method and Lua code could destroy a
+# provider that the collector destroys again later. luzer_impl is
+# not built with a sanitizer, so the stale read in between is
+# invisible, but the sanitizer in the preloaded DSO intercepts the
+# allocator and reports the second free. Leak detection is off to
+# keep the report limited to that, see
+# https://github.com/ligurio/luzer/issues/52.
+string(JOIN ":" FDP_GC_ASAN_OPTIONS
+  detect_leaks=0
+  ${ASAN_OPTIONS}
+)
+add_test(
+  NAME luzer_fdp_double_free_test
+  COMMAND ${LUA_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_fdp_gc.lua
+  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+)
+string(JOIN ";" TEST_ENVIRONMENT
+  "LUA_CPATH=${LUA_CPATH}"
+  "LUA_PATH=${LUA_PATH}"
+  LD_PRELOAD=${PROJECT_BINARY_DIR}/luzer/${ASAN_DSO}
+  DYLD_INSERT_LIBRARIES=${ASAN_LIBRARY_PATH}
+  ASAN_OPTIONS=${FDP_GC_ASAN_OPTIONS}
+)
+set_tests_properties(luzer_fdp_double_free_test PROPERTIES
+  ENVIRONMENT "${TEST_ENVIRONMENT}"
+  PASS_REGULAR_EXPRESSION "provider destroyed once"
+  # A list of expressions fails the test when any of them matches:
+  # the sanitizer report, and the marker printed when the finalizer
+  # is still reachable from Lua.
+  FAIL_REGULAR_EXPRESSION
+    "attempting double-free;__gc is reachable as a provider method"
+)
+
 add_test(
   NAME luzer_e2e_test
   COMMAND ${LUA_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_e2e.lua
