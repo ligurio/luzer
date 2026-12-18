@@ -75,3 +75,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the provider now keeps its own copy of the bytes, so a temporary
   input string collected before the first consume call no longer
   leaves the provider reading freed memory.
+- Invalid free and NULL dereference in `Fuzz()` on an options table
+  with an option name that is not a string or an option value that is
+  neither a string nor a number (#117, #65).

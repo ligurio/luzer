@@ -201,6 +201,28 @@ set_tests_properties(luzer_options_fork_metrics_test PROPERTIES
   FAIL_REGULAR_EXPRESSION "${LUAJIT_METRICS_MESSAGE}(.*\\n)*.*${LUAJIT_METRICS_MESSAGE}"
 )
 
+# The two cases below are registered separately so that a crash in
+# one of them does not hide the other. `OPTION_CASE` selects the
+# case, because a positional argument would be taken for a corpus
+# directory.
+add_test(
+  NAME luzer_options_invalid_name_test
+  COMMAND ${LUA_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_options_invalid.lua
+  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+)
+set_tests_properties(luzer_options_invalid_name_test PROPERTIES
+  ENVIRONMENT "LUA_CPATH=${LUA_CPATH};LUA_PATH=${LUA_PATH};OPTION_CASE=name"
+)
+
+add_test(
+  NAME luzer_options_invalid_value_test
+  COMMAND ${LUA_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_options_invalid.lua
+  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+)
+set_tests_properties(luzer_options_invalid_value_test PROPERTIES
+  ENVIRONMENT "LUA_CPATH=${LUA_CPATH};LUA_PATH=${LUA_PATH};OPTION_CASE=value"
+)
+
 add_test(
   NAME luzer_options_help_test
   COMMAND ${LUA_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_options_2.lua
