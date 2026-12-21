@@ -519,16 +519,16 @@ if (LUA_HAS_JIT)
     LD_PRELOAD=${ASAN_DSO_PATH}
     FFI_LIB_NAME=testlib_asan${CMAKE_SHARED_LIBRARY_SUFFIX}
   )
-  # XXX: Memory leak in FDP is expected on Linux, should be fixed
-  # in [1].
-  # 1. https://github.com/ligurio/luzer/issues/52
-  set(PASS_PATTERN "LeakSanitizer: detected memory leaks")
-  if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-    set(PASS_PATTERN "Done 10 runs in 0 second")
-  endif()
   generate_ffi_test(luzer_ffi_asan
     "${TEST_ENVIRONMENT}"
-    ${PASS_PATTERN}
+    "Done 10 runs in 0 second"
+  )
+  # The provider is built inside the userdata, so LeakSanitizer has no
+  # allocation of its own to report. Before, every provider was a direct
+  # leak and libFuzzer stopped on the report instead of finishing the
+  # runs (#52).
+  set_tests_properties(luzer_ffi_asan PROPERTIES
+    FAIL_REGULAR_EXPRESSION "LeakSanitizer: detected memory leaks"
   )
   string(JOIN ";" TEST_ENVIRONMENT
     "${TEST_ENV}"
