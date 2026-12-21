@@ -19,6 +19,8 @@ int table_nkeys(lua_State *L, int idx);
 #ifdef __cplusplus
 } /* extern "C" */
 #endif
+#include <new>
+
 #include <fuzzer/FuzzedDataProvider.h>
 
 #include "fuzzed_data_provider.h"
@@ -37,6 +39,13 @@ int table_nkeys(lua_State *L, int idx);
 
 typedef struct {
 	FuzzedDataProvider *fdp;
+	/*
+	 * Storage for the provider, constructed in place by
+	 * `luaL_fuzzed_data_provider()`. The input bytes follow the
+	 * structure.
+	 */
+	alignas(FuzzedDataProvider)
+	unsigned char storage[sizeof(FuzzedDataProvider)];
 } lua_userdata_t;
 
 /* Consumes a string from the fuzzer input. */
@@ -239,7 +248,7 @@ luaL_oneof(lua_State *L)
 NO_SANITIZE_COVERAGE static int close(lua_State *L) {
 	lua_userdata_t *lfdp;
 	lfdp = (lua_userdata_t *)luaL_checkudata(L, 1, FDP_LUA_UDATA_NAME);
-	delete lfdp->fdp;
+	lfdp->fdp->~FuzzedDataProvider();
 
 	return 0;
 }
@@ -314,8 +323,7 @@ luaL_fuzzed_data_provider(lua_State *L)
 	lfdp = (lua_userdata_t*)lua_newuserdata(L, sizeof(*lfdp) + size);
 	unsigned char *bytes = (unsigned char *)(lfdp + 1);
 	memcpy(bytes, data, size);
-	FuzzedDataProvider *fdp = new FuzzedDataProvider(bytes, size);
-	lfdp->fdp = fdp;
+	lfdp->fdp = new (lfdp->storage) FuzzedDataProvider(bytes, size);
 
 	luaL_getmetatable(L, FDP_LUA_UDATA_NAME);
 	lua_setmetatable(L, -2);
