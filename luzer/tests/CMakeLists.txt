@@ -43,6 +43,21 @@ set_tests_properties(luzer_e2e_test PROPERTIES
   PASS_REGULAR_EXPRESSION "test_e2e.lua:7: assert has triggered"
 )
 
+# The target returns -1 for every input, so nothing may reach the
+# corpus and libFuzzer says it stayed empty. When the return value was
+# read from a stale stack slot the rejection was lost and the inputs
+# were added, so this message never appeared.
+add_test(
+  NAME luzer_reject_input_test
+  COMMAND ${LUA_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_reject_input.lua
+  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+)
+set_tests_properties(luzer_reject_input_test PROPERTIES
+  ENVIRONMENT "LUA_CPATH=${LUA_CPATH};LUA_PATH=${LUA_PATH}"
+  PASS_REGULAR_EXPRESSION
+    "This may also happen if the target rejected all inputs"
+)
+
 add_test(
   NAME luzer_coverage_feedback_test
   COMMAND ${LUA_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_coverage.lua
