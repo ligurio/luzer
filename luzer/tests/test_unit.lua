@@ -282,6 +282,13 @@ local idx
 num, idx = fdp:oneof({1, 2, 3, 4, 5})
 assert(num == idx)
 
+-- `oneof()` measures the table passed as the first argument, so
+-- the element must come from that table and not from whatever
+-- ends up on the top of the stack.
+local array = { "Lua", "LuaJIT" }
+local item, item_idx = fdp:oneof(array, { "unused" })
+assert(item == array[item_idx], tostring(item))
+
 local function custom_mutator(data, size, max_size, seed)
     assert(type(data) == "string")
     assert(type(size) == "number")
@@ -294,6 +301,15 @@ end
 
 -- luzer._internal.set_custom_mutator()
 assert(luzer_custom_mutator == nil)
+
+-- The mutator is read from the top of the stack, so a call
+-- without arguments must be rejected instead of reading the slot
+-- below the frame base.
+ok, err = pcall(luzer._internal.set_custom_mutator)
+assert(ok == false)
+assert(err:match("custom_mutator is not a Lua function") ~= nil, err)
+assert(luzer_custom_mutator == nil)
+
 luzer._internal.set_custom_mutator(custom_mutator)
 assert(luzer_custom_mutator ~= nil)
 assert(type(luzer_custom_mutator) == "function")

@@ -230,7 +230,8 @@ luaL_oneof(lua_State *L)
 	}
 	int idx = lfdp->fdp->ConsumeIntegralInRange(1, len);
 	lua_pushinteger(L, idx);
-	lua_gettable(L, -2);
+	/* The table whose length was taken is at index 2. */
+	lua_gettable(L, 2);
 	lua_pushinteger(L, idx);
 
 	return 2;

@@ -266,7 +266,11 @@ luaL_mutate(lua_State *L)
 NO_SANITIZE static int
 luaL_set_custom_mutator(lua_State *L)
 {
-	if (lua_isfunction(L, -1) != 1)
+	/*
+	 * The mutator is read from the top of the stack, which for
+	 * a call without arguments is below the frame base.
+	 */
+	if (lua_gettop(L) == 0 || lua_isfunction(L, -1) != 1)
 		luaL_error(L, "custom_mutator is not a Lua function.");
 	lua_setglobal(L, CUSTOM_MUTATOR_FUNC);
 

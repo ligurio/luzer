@@ -71,6 +71,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   were dropped, which broke libFuzzer merge mode
   (`-merge=1 NEW_CORPUS OLD_CORPUS`) and, as a result, corpus
   pruning and corpus backups in OSS-Fuzz (google/oss-fuzz#14859).
+- `oneof()` and `_set_custom_mutator()` read their argument from
+  the top of the stack instead of from its position, so `oneof()`
+  returned an element of a trailing argument and
+  `_set_custom_mutator()` read below the frame base when called
+  without arguments.
 - Use-after-free of the input passed to `FuzzedDataProvider()`:
   the provider now keeps its own copy of the bytes, so a temporary
   input string collected before the first consume call no longer
