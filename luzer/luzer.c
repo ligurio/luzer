@@ -130,9 +130,17 @@ NO_SANITIZE void
 __sanitizer_print_stack_trace(void)
 {
 	lua_State *L = get_global_lua_state();
-	lua_State *L1 = luaL_newstate();
-	luaL_traceback(L, L1, "traceback", 3);
-	lua_close(L1);
+	int top = lua_gettop(L);
+	/*
+	 * Walk the state that is running the fuzz target. `level` is 0
+	 * because this function is not a Lua frame: the frames the
+	 * crash came through start at the top of that stack.
+	 */
+	luaL_traceback(L, L, NULL, 0);
+	const char *traceback = lua_tostring(L, -1);
+	if (traceback != NULL)
+		fprintf(stderr, "%s\n", traceback);
+	lua_settop(L, top);
 }
 #ifdef __cplusplus
 } /* extern "C" */

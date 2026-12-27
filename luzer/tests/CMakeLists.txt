@@ -336,6 +336,32 @@ set_tests_properties(luzer_hook_test PROPERTIES
   PASS_REGULAR_EXPRESSION "test_hook.lua:19"
 )
 
+# libFuzzer calls `__sanitizer_print_stack_trace()` whenever it reports
+# a crash, a timeout or an OOM, and luzer defines that entry point to
+# report the Lua frames instead. A timeout is used here because it needs
+# neither a sanitizer nor a native crash. `.` matches a newline, so the
+# single expression requires the Lua traceback to follow the libFuzzer
+# report; without the traceback the report names no Lua frame at all.
+add_test(
+  NAME luzer_crash_report_traceback_test
+  COMMAND ${LUA_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_traceback.lua
+          -runs=1 -timeout=1
+  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+)
+set_tests_properties(luzer_crash_report_traceback_test PROPERTIES
+  ENVIRONMENT "LUA_CPATH=${LUA_CPATH};LUA_PATH=${LUA_PATH}"
+  PASS_REGULAR_EXPRESSION
+    "ERROR: libFuzzer: timeout.*stack traceback:.*test_traceback.lua"
+)
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+  # On Darwin libFuzzer looks the sanitizer entry points up with
+  # dlsym(RTLD_DEFAULT), which does not search a module that `require`
+  # opened with RTLD_LOCAL, so the report never reaches luzer there.
+  set_tests_properties(luzer_crash_report_traceback_test PROPERTIES
+    DISABLED TRUE
+  )
+endif()
+
 macro(generate_luac_lib name cflags)
   add_library(${name} SHARED luac.c test_lib.c)
   target_include_directories(${name} PRIVATE ${LUA_INCLUDE_DIR})
