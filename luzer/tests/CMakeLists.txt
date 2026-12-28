@@ -43,6 +43,19 @@ set_tests_properties(luzer_e2e_test PROPERTIES
   PASS_REGULAR_EXPRESSION "test_e2e.lua:7: assert has triggered"
 )
 
+# A Lua error must stop the process inside the callback. If it unwinds
+# past libFuzzer, the interpreter closes the Lua state, and libFuzzer
+# reports "fuzz target exited" while that state is being freed.
+add_test(
+  NAME luzer_error_is_crash_test
+  COMMAND ${LUA_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_e2e.lua
+  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+)
+set_tests_properties(luzer_error_is_crash_test PROPERTIES
+  ENVIRONMENT "LUA_CPATH=${LUA_CPATH};LUA_PATH=${LUA_PATH}"
+  PASS_REGULAR_EXPRESSION "libFuzzer: deadly signal"
+)
+
 add_test(
   NAME luzer_coverage_feedback_test
   COMMAND ${LUA_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_coverage.lua

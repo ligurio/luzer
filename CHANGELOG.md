@@ -75,3 +75,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the provider now keeps its own copy of the bytes, so a temporary
   input string collected before the first consume call no longer
   leaves the provider reading freed memory.
+- A Lua error in the test function unwound past libFuzzer, which then
+  reported "fuzz target exited" while the interpreter was closing the
+  Lua state. It is now reported as a crash, with a Lua traceback.

@@ -274,6 +274,14 @@ luaL_set_custom_mutator(lua_State *L)
 }
 
 NO_SANITIZE static int
+traceback_handler(lua_State *L)
+{
+	const char *message = lua_tostring(L, 1);
+	luaL_traceback(L, L, message ? message : "error object is not a string", 1);
+	return 1;
+}
+
+NO_SANITIZE static int
 luaL_test_one_input(lua_State *L)
 {
 	lua_getglobal(L, TEST_ONE_INPUT_FUNC);
@@ -282,7 +290,19 @@ luaL_test_one_input(lua_State *L)
 		luaL_error(L, "no luzer_test_one_input is defined");
 	}
 	lua_insert(L, -2);
-	lua_call(L, 1, 1);
+	const int handler = lua_gettop(L) - 1;
+	lua_pushcfunction(L, traceback_handler);
+	lua_insert(L, handler);
+	/*
+	 * An error must not unwind past libFuzzer: the interpreter would
+	 * close the Lua state, and libFuzzer's report on exit uses that
+	 * state while it is being freed.
+	 */
+	if (lua_pcall(L, 1, 1, handler) != 0) {
+		fprintf(stderr, "lua: %s\n", lua_tostring(L, -1));
+		abort();
+	}
+	lua_remove(L, handler);
 
 	int rc = 0;
 	if (lua_isnumber(L, 1) == 1)
