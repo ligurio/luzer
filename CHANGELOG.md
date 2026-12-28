@@ -75,3 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the provider now keeps its own copy of the bytes, so a temporary
   input string collected before the first consume call no longer
   leaves the provider reading freed memory.
+- Crash, timeout and OOM reports named no Lua frame at all:
+  `__sanitizer_print_stack_trace()` walked a freshly created Lua
+  state rather than the one running the fuzz target, and dropped
+  the traceback it built instead of writing it out.
