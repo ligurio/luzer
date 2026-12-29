@@ -75,3 +75,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the provider now keeps its own copy of the bytes, so a temporary
   input string collected before the first consume call no longer
   leaves the provider reading freed memory.
+- Negative `count` and `max_length` arguments of the
+  `FuzzedDataProvider` methods were converted to an unsigned
+  length, so `consume_string(-1)` consumed the whole remaining
+  input instead of at most `max_length` bytes, and a count above
+  `INT_MAX` was narrowed to a different number of entries.

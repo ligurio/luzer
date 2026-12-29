@@ -45,9 +45,11 @@ luaL_consume_string(lua_State *L)
 {
 	lua_userdata_t *lfdp;
 	lfdp = (lua_userdata_t *)luaL_checkudata(L, 1, FDP_LUA_UDATA_NAME);
-	size_t max_length = luaL_checkinteger(L, 2);
+	lua_Integer max_length = luaL_checkinteger(L, 2);
+	if (max_length < 0)
+		luaL_error(L, "max_length must be greater than or equal to zero");
 
-	std::string str = lfdp->fdp->ConsumeRandomLengthString(max_length);
+	std::string str = lfdp->fdp->ConsumeRandomLengthString((size_t)max_length);
 	const char *cstr = str.c_str();
 	lua_pushlstring(L, cstr, str.length());
 
@@ -60,12 +62,17 @@ luaL_consume_strings(lua_State *L)
 {
 	lua_userdata_t *lfdp;
 	lfdp = (lua_userdata_t *)luaL_checkudata(L, 1, FDP_LUA_UDATA_NAME);
-	size_t count = luaL_checkinteger(L, 2);
-	size_t max_length = luaL_checkinteger(L, 3);
+	lua_Integer count = luaL_checkinteger(L, 2);
+	lua_Integer max_length = luaL_checkinteger(L, 3);
+	if (count < 0)
+		luaL_error(L, "count must be greater than or equal to zero");
+	if (max_length < 0)
+		luaL_error(L, "max_length must be greater than or equal to zero");
 
 	lua_newtable(L);
-	for (int i = 1; i <= (int)count; i++) {
-		std::string str = lfdp->fdp->ConsumeRandomLengthString(max_length);
+	for (lua_Integer i = 1; i <= count; i++) {
+		std::string str =
+			lfdp->fdp->ConsumeRandomLengthString((size_t)max_length);
 		const char *cstr = str.c_str();
 		lua_pushnumber(L, i);
 		lua_pushlstring(L, cstr, str.length());
@@ -93,10 +100,12 @@ luaL_consume_booleans(lua_State *L)
 {
 	lua_userdata_t *lfdp;
 	lfdp = (lua_userdata_t *)luaL_checkudata(L, 1, FDP_LUA_UDATA_NAME);
-	int count = luaL_checkinteger(L, 2);
+	lua_Integer count = luaL_checkinteger(L, 2);
+	if (count < 0)
+		luaL_error(L, "count must be greater than or equal to zero");
 
 	lua_newtable(L);
-	for (int i = 1; i <= (int)count; i++) {
+	for (lua_Integer i = 1; i <= count; i++) {
 		bool b = lfdp->fdp->ConsumeBool();
 		lua_pushnumber(L, i);
 		lua_pushboolean(L, (int)b);
@@ -134,6 +143,8 @@ luaL_consume_numbers(lua_State *L)
 	lua_Integer count = luaL_checkinteger(L, 4);
 	if (min > max)
 		luaL_error(L, "min must be less than or equal to max");
+	if (count < 0)
+		luaL_error(L, "count must be greater than or equal to zero");
 
 	lua_newtable(L);
 	for (lua_Integer i = 1; i <= count; i++) {
@@ -172,12 +183,14 @@ luaL_consume_integers(lua_State *L)
 	lfdp = (lua_userdata_t *)luaL_checkudata(L, 1, FDP_LUA_UDATA_NAME);
 	lua_Integer min = luaL_checkinteger(L, 2);
 	lua_Integer max = luaL_checkinteger(L, 3);
-	int count = luaL_checkinteger(L, 4);
+	lua_Integer count = luaL_checkinteger(L, 4);
 	if (min > max)
 		luaL_error(L, "min must be less than or equal to max");
+	if (count < 0)
+		luaL_error(L, "count must be greater than or equal to zero");
 
 	lua_newtable(L);
-	for (lua_Integer i = 1; i <= (lua_Integer)count; i++) {
+	for (lua_Integer i = 1; i <= count; i++) {
 		lua_Integer number = lfdp->fdp->ConsumeIntegralInRange(min, max);
 		lua_pushnumber(L, i);
 		lua_pushinteger(L, number);
