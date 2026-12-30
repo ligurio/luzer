@@ -33,6 +33,18 @@ set_tests_properties(luzer_unit_test PROPERTIES
   ENVIRONMENT "LUA_PATH=${LUA_PATH};LUA_CPATH=${LUA_CPATH};"
 )
 
+# The provider converts `count` and `max_length` to an unsigned
+# length, so a negative argument must be rejected rather than
+# become a huge bound.
+add_test(
+  NAME luzer_fdp_argument_range_test
+  COMMAND ${LUA_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_fdp_args.lua
+  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+)
+set_tests_properties(luzer_fdp_argument_range_test PROPERTIES
+  ENVIRONMENT "LUA_PATH=${LUA_PATH};LUA_CPATH=${LUA_CPATH};"
+)
+
 add_test(
   NAME luzer_e2e_test
   COMMAND ${LUA_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_e2e.lua
