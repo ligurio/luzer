@@ -75,3 +75,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the provider now keeps its own copy of the bytes, so a temporary
   input string collected before the first consume call no longer
   leaves the provider reading freed memory.
+- A leak of the input copy in `TestOneInput()`: the unit is passed
+  to the fuzz target as libFuzzer owns it, so an input that makes
+  the target raise no longer leaks a copy of itself.
