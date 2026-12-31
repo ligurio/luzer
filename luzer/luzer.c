@@ -228,6 +228,7 @@ sig_handler(int sig)
 NO_SANITIZE static int
 luajit_has_enabled_jit(lua_State *L)
 {
+	int top = lua_gettop(L);
 	lua_getglobal(L, "jit");
 	lua_getfield(L, -1, "status");
 	/*
@@ -238,7 +239,11 @@ luajit_has_enabled_jit(lua_State *L)
 	 * The remaining results are not interested, we discard them.
 	 */
 	lua_pcall(L, 0, 1, 0);
-	return lua_toboolean(L, -1);
+	int status = lua_toboolean(L, -1);
+	/* Remove the result and the `jit` table pushed above. */
+	lua_settop(L, top);
+
+	return status;
 }
 #endif /* LUA_HAS_JIT && LUAJIT_FRIENDLY_MODE */
 
@@ -284,10 +289,15 @@ luaL_test_one_input(lua_State *L)
 	lua_insert(L, -2);
 	lua_call(L, 1, 1);
 
+	/*
+	 * The result is the only value this function pushed that is
+	 * still on the stack, so it is read relative to the top: the
+	 * caller may have values of its own below it.
+	 */
 	int rc = 0;
-	if (lua_isnumber(L, 1) == 1)
-		rc = lua_tonumber(L, 1);
-	lua_settop(L, 0);
+	if (lua_isnumber(L, -1) == 1)
+		rc = lua_tonumber(L, -1);
+	lua_pop(L, 1);
 
 	return rc;
 }

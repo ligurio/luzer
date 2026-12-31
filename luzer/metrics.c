@@ -17,6 +17,8 @@ jit_attach(lua_State *L, void *func, const char *event)
 		lua_pushnil(L);
 	}
 	lua_call(L, 2, 0);
+	/* Remove the `jit` table pushed above. */
+	lua_pop(L, 1);
 }
 
 /**
